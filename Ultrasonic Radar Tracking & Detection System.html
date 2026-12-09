@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ultrasonic Radar Tracking & Detection System — HIT ECE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            radar: {
+              bg: '#050806',
+              panel: '#0a100c',
+              border: '#182c1f',
+              green: '#39ff14',
+              greenDim: '#1a6b0d',
+              red: '#ff2a2a',
+              amber: '#ffb000'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbar & tactical range slider styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070c09;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f3b28;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #2f5c3e;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #132419;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #39ff14;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(57, 255, 20, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .glow-green {
+      text-shadow: 0 0 10px rgba(57, 255, 20, 0.55);
+    }
+    .glow-red {
+      text-shadow: 0 0 10px rgba(255, 42, 42, 0.65);
+    }
+    .panel-glow {
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(57, 255, 20, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-radar-bg text-slate-200 font-sans min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast / Notification Banner -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- Top Header Navigation Bar -->
+  <header class="border-b border-radar-border bg-radar-panel/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Project Branding -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-500/40 flex items-center justify-center relative overflow-hidden shrink-0">
+          <div class="w-5 h-5 rounded-full border-2 border-[#39ff14] animate-ping opacity-30 absolute"></div>
+          <svg class="w-5 h-5 text-[#39ff14]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" stroke-opacity="0.35"/>
+            <path d="M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" stroke-opacity="0.6"/>
+            <path d="M12 12L18.5 5.5" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold tracking-wide text-white">ULTRASONIC RADAR TRACKING SYSTEM</h1>
+            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-[#39ff14] border border-emerald-500/30">
+              EC 692 • HIT ECE
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            ATmega328P + HC-SR04 + SG90 Servo • 15°–165° Sweep • 40 cm Calibrated Range
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher & Reference Drawer Trigger -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Mode Toggle Pill -->
+        <div class="bg-black/60 p-1 rounded-xl border border-radar-border flex items-center text-xs font-medium">
+          <button id="btn-mode-sim" onclick="setMode('sim')"
+            class="px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 bg-[#39ff14]/20 text-[#39ff14] border border-[#39ff14]/40 font-semibold">
+            <span class="w-2 h-2 rounded-full bg-[#39ff14]"></span>
+            Simulator
+          </button>
+          <button id="btn-mode-serial" onclick="setMode('serial')"
+            class="px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="4" width="16" height="16" rx="2"/>
+              <path d="M9 9h6v6H9z"/>
+              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+            </svg>
+            Arduino USB
+          </button>
+        </div>
+
+        <!-- Reference Docs Drawer Button -->
+        <button id="btn-open-ref" onclick="toggleReferenceDrawer(true)"
+          class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-radar-border text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors">
+          <svg class="w-4 h-4 text-[#39ff14]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+          <span>Code & Pinout</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- Left / Primary Column: Processing-Style Radar Display -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <div class="rounded-2xl bg-black border border-radar-border panel-glow overflow-hidden flex flex-col">
+        <!-- Top Canvas Telemetry Strip -->
+        <div class="px-4 py-2.5 bg-[#080d09] border-b border-radar-border flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <div class="flex items-center gap-3">
+            <span id="connection-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-[#39ff14] border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-pulse"></span>
+              SIMULATOR ENGINE ACTIVE
+            </span>
+            <span class="text-slate-400 hidden sm:inline">SWEEP: <strong class="text-slate-200">15°–165°</strong></span>
+          </div>
+          <div class="flex items-center gap-3 text-slate-400">
+            <span>MAX THRESHOLD: <strong class="text-[#39ff14]">40.0 cm</strong></span>
+            <span class="hidden md:inline">v = 343.4 m/s</span>
+          </div>
+        </div>
+
+        <!-- Responsive Radar Canvas Container -->
+        <div id="canvas-wrapper" class="relative w-full bg-black select-none touch-none cursor-crosshair">
+          <canvas id="radarCanvas" class="block w-full h-full"></canvas>
+
+          <!-- Floating Helper Pill inside Top-Right of Canvas (Simulator Mode) -->
+          <div id="sim-canvas-hint" class="absolute top-3 right-3 pointer-events-none bg-black/75 backdrop-blur-sm border border-emerald-500/25 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-emerald-300/90 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-[#39ff14]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span>Click or drag inside arc to place/move targets</span>
+          </div>
+
+          <!-- Audio Ping Toggle Button (Top-Left of Canvas) -->
+          <button id="btn-audio-toggle" onclick="toggleAudioPing()" title="Toggle Sonar Ping Sound"
+            class="absolute top-3 left-3 bg-black/80 hover:bg-emerald-950/60 border border-radar-border rounded-lg p-2 text-slate-400 hover:text-[#39ff14] transition-colors">
+            <svg id="icon-audio-off" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+            <svg id="icon-audio-on" class="w-4 h-4 hidden text-[#39ff14]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Target Presets & Obstacle List (Simulator Mode) -->
+      <div id="sim-targets-bar" class="rounded-2xl bg-radar-panel border border-radar-border p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Virtual Acoustic Targets</span>
+            <span id="target-count-badge" class="text-xs font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-[#39ff14]">2 Active</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="spawnPreset('static')" class="px-2.5 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/30 text-xs font-medium text-emerald-300 transition-colors">
+              + Static Object
+            </button>
+            <button onclick="spawnPreset('moving')" class="px-2.5 py-1.5 rounded-lg bg-amber-950/50 hover:bg-amber-900/50 border border-amber-500/30 text-xs font-medium text-amber-300 transition-colors">
+              + Moving Patrol
+            </button>
+            <button onclick="spawnPreset('calibration')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/40 text-xs font-medium text-slate-200 transition-colors">
+              Report Calibration Set
+            </button>
+            <button onclick="clearAllTargets()" class="px-2.5 py-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/50 border border-red-500/30 text-xs font-medium text-red-300 transition-colors">
+              Clear All
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Targets Pills -->
+        <div id="active-targets-list" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Right Column: Controls, Hardware Serial Bridge & Calibration Metrics -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+
+      <!-- Mode-Specific Control Panel -->
+      <div id="panel-sim-controls" class="rounded-2xl bg-radar-panel border border-radar-border p-4 sm:p-5 panel-glow flex flex-col gap-4">
+        <div class="flex items-center justify-between border-b border-radar-border pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white tracking-wide">SIMULATOR PARAMETERS</h2>
+            <p class="text-xs text-slate-400">SG90 Servo & HC-SR04 Acoustic Physics</p>
+          </div>
+          <button id="btn-pause-resume" onclick="togglePause()"
+            class="px-3 py-1.5 rounded-xl bg-[#39ff14]/15 hover:bg-[#39ff14]/25 border border-[#39ff14]/40 text-[#39ff14] font-mono text-xs font-semibold flex items-center gap-1.5 transition-all">
+            <span id="pause-icon">❚❚</span>
+            <span id="pause-label">PAUSE</span>
+          </button>
+        </div>
+
+        <!-- Servo Sweep Speed Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="slider-speed" class="text-slate-300">SG90 Sweep Speed</label>
+            <span id="val-speed" class="text-[#39ff14]">30 ms/deg (1.0x)</span>
+          </div>
+          <input id="slider-speed" type="range" min="0.25" max="3.0" step="0.25" value="1.0" oninput="updateSimParams()" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>0.25x (Slow)</span>
+            <span>1.0x (Firmware 30ms)</span>
+            <span>3.0x (Fast)</span>
+          </div>
+        </div>
+
+        <!-- Manual Angle Override Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="slider-angle" class="text-slate-300">Manual Servo Angle</label>
+            <span id="val-angle" class="text-[#39ff14]">90°</span>
+          </div>
+          <input id="slider-angle" type="range" min="15" max="165" step="1" value="90" oninput="manualSetAngle(this.value)" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>15° (Right)</span>
+            <span>90° (Center)</span>
+            <span>165° (Left)</span>
+          </div>
+        </div>
+
+        <!-- Simulated Sensor Noise / Margin Error -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="slider-noise" class="text-slate-300">Acoustic Margin Offset / Jitter</label>
+            <span id="val-noise" class="text-amber-400">±0.2 cm</span>
+          </div>
+          <input id="slider-noise" type="range" min="0" max="1.5" step="0.1" value="0.2" oninput="updateSimParams()" />
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Models real HC-SR04 environmental acoustic drift reported in Table 2 (+0.0 cm to +0.5 cm margin error).
+          </p>
+        </div>
+
+        <!-- Phosphor Persistence (fill(0, 4) trail decay) -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="slider-trail" class="text-slate-300">Phosphor Trail Persistence</label>
+            <span id="val-trail" class="text-[#39ff14]">Standard (fill 0,4)</span>
+          </div>
+          <input id="slider-trail" type="range" min="0.02" max="0.18" step="0.01" value="0.05" oninput="updateSimParams()" />
+        </div>
+      </div>
+
+      <!-- Live Arduino Hardware Mode Panel -->
+      <div id="panel-serial-controls" class="hidden rounded-2xl bg-radar-panel border border-emerald-500/40 p-4 sm:p-5 panel-glow flex flex-col gap-4">
+        <div class="border-b border-radar-border pb-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white tracking-wide">ARDUINO HARDWARE BRIDGE</h2>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-[#39ff14]">9600 BAUD</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">
+            Direct Web Serial stream replacing Processing IDE. Expects <code class="text-emerald-300">angle,distance.</code> packets.
+          </p>
+        </div>
+
+        <!-- Browser Support Warning if not Chromium -->
+        <div id="serial-unsupported-msg" class="hidden rounded-xl bg-amber-950/50 border border-amber-500/40 p-3 text-xs text-amber-200 leading-relaxed">
+          <strong>Web Serial API Unavailable:</strong> Your current browser does not support direct USB Serial access. Please open this page in desktop <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, or <strong>Brave</strong> to connect your Arduino Uno.
+        </div>
+
+        <!-- Connect / Disconnect Action Button -->
+        <div class="flex flex-col gap-2">
+          <button id="btn-connect-serial" onclick="connectSerialPort()"
+            class="w-full py-3 px-4 rounded-xl bg-[#39ff14] hover:bg-[#32e012] text-black font-bold text-xs tracking-wide uppercase flex items-center justify-center gap-2 shadow-lg shadow-[#39ff14]/20 transition-all">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 2v10"/>
+              <path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>
+            </svg>
+            <span>Connect Arduino (USB Serial)</span>
+          </button>
+
+          <button id="btn-disconnect-serial" onclick="disconnectSerialPort()"
+            class="hidden w-full py-2.5 px-4 rounded-xl bg-red-950/70 hover:bg-red-900/80 border border-red-500/50 text-red-200 font-semibold text-xs tracking-wide uppercase flex items-center justify-center gap-2 transition-all">
+            <span>Disconnect Serial Port</span>
+          </button>
+        </div>
+
+        <!-- Live Serial Packet Monitor -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+            <span>LIVE SERIAL STREAM (RX)</span>
+            <span id="serial-packet-rate">0 pkt/s</span>
+          </div>
+          <div id="serial-log-box" class="h-28 rounded-xl bg-black border border-radar-border p-2.5 font-mono text-[11px] text-[#39ff14] overflow-y-auto flex flex-col-reverse">
+            <div class="text-slate-500">Waiting for USB serial connection at 9600 baud...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acoustic Boundary Accuracy Calibration Card (From Report Section 4.2) -->
+      <div class="rounded-2xl bg-radar-panel border border-radar-border p-4 sm:p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Report Calibration Benchmarks</h3>
+          <span class="text-[11px] font-mono text-slate-500">Table 2</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-mono text-xs">
+            <thead>
+              <tr class="border-b border-radar-border text-slate-400 text-[11px]">
+                <th class="pb-2 font-medium">Actual</th>
+                <th class="pb-2 font-medium">UI Metric</th>
+                <th class="pb-2 font-medium text-right">Error</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-radar-border/50 text-slate-300">
+              <tr>
+                <td class="py-1.5">5.0 cm</td>
+                <td class="py-1.5">5.1 cm</td>
+                <td class="py-1.5 text-right text-emerald-400">+0.1 cm</td>
+              </tr>
+              <tr>
+                <td class="py-1.5">10.0 cm</td>
+                <td class="py-1.5">10.0 cm</td>
+                <td class="py-1.5 text-right text-[#39ff14]">0.0 cm</td>
+              </tr>
+              <tr>
+                <td class="py-1.5">20.0 cm</td>
+                <td class="py-1.5">20.3 cm</td>
+                <td class="py-1.5 text-right text-emerald-400">+0.3 cm</td>
+              </tr>
+              <tr>
+                <td class="py-1.5">40.0 cm</td>
+                <td class="py-1.5">40.5 cm</td>
+                <td class="py-1.5 text-right text-amber-400">+0.5 cm</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-slate-400 border-t border-radar-border pt-2.5 leading-relaxed">
+          <strong class="text-slate-200">High-DPI Text Masking:</strong> Bottom HUD uses a dedicated solid black masking strip before text redraw to prevent character ghosting.
+        </p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Slide-Over Reference Drawer: Pinout, Arduino C++ Firmware, Processing Java Sketch -->
+  <div id="reference-drawer-backdrop" onclick="toggleReferenceDrawer(false)"
+    class="fixed inset-0 bg-black/75 backdrop-blur-sm z-40 hidden transition-opacity"></div>
+
+  <aside id="reference-drawer"
+    class="fixed top-0 right-0 h-full w-full max-w-2xl bg-[#080e0a] border-l border-radar-border z-50 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+
+    <!-- Drawer Header -->
+    <div class="px-5 py-4 border-b border-radar-border flex items-center justify-between bg-radar-panel">
+      <div>
+        <h2 class="text-base font-bold text-white">Engineering Reference & Source Code</h2>
+        <p class="text-xs text-slate-400">Haldia Institute of Technology • Dept. of ECE (EC 692)</p>
+      </div>
+      <button onclick="toggleReferenceDrawer(false)"
+        class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-radar-border text-slate-400 hover:text-white transition-colors">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Drawer Tabs -->
+    <div class="px-5 pt-3 border-b border-radar-border flex gap-2 bg-[#070b08]">
+      <button id="tab-btn-pinout" onclick="switchRefTab('pinout')"
+        class="px-3.5 py-2 text-xs font-semibold border-b-2 border-[#39ff14] text-[#39ff14] transition-colors">
+        Hardware Pinout
+      </button>
+      <button id="tab-btn-arduino" onclick="switchRefTab('arduino')"
+        class="px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors">
+        Arduino C++ (.ino)
+      </button>
+      <button id="tab-btn-processing" onclick="switchRefTab('processing')"
+        class="px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors">
+        Processing Java (.pde)
+      </button>
+    </div>
+
+    <!-- Drawer Scrollable Body -->
+    <div class="flex-1 overflow-y-auto p-5">
+
+      <!-- TAB 1: Hardware Pinout & Architecture -->
+      <div id="ref-tab-pinout" class="flex flex-col gap-5">
+        <div class="rounded-xl bg-radar-panel border border-radar-border p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[#39ff14] mb-3">Arduino Uno R3 Connection Topology</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs font-mono">
+              <thead>
+                <tr class="border-b border-radar-border text-slate-400">
+                  <th class="pb-2">Component</th>
+                  <th class="pb-2">Module Pin</th>
+                  <th class="pb-2">Arduino Uno Pin</th>
+                  <th class="pb-2">Signal Type</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-radar-border/60 text-slate-200">
+                <tr>
+                  <td class="py-2.5 font-semibold text-emerald-300">HC-SR04 Ultrasonic</td>
+                  <td class="py-2.5">Trig</td>
+                  <td class="py-2.5 text-[#39ff14]">Digital Pin 10</td>
+                  <td class="py-2.5 text-slate-400">10µs TTL Trigger Pulse</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 font-semibold text-emerald-300">HC-SR04 Ultrasonic</td>
+                  <td class="py-2.5">Echo</td>
+                  <td class="py-2.5 text-[#39ff14]">Digital Pin 11</td>
+                  <td class="py-2.5 text-slate-400">Echo Time-of-Flight (Δt)</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 font-semibold text-amber-300">SG90 Micro Servo</td>
+                  <td class="py-2.5">Signal (Orange)</td>
+                  <td class="py-2.5 text-amber-400">Digital Pin 12</td>
+                  <td class="py-2.5 text-slate-400">50Hz PWM Position (15°–165°)</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 font-semibold text-red-300">Power Rail</td>
+                  <td class="py-2.5">VCC / Red</td>
+                  <td class="py-2.5 text-red-400">+5V Bus</td>
+                  <td class="py-2.5 text-slate-400">Regulated +5V DC Supply</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 font-semibold text-slate-300">Ground Rail</td>
+                  <td class="py-2.5">GND / Brown-Black</td>
+                  <td class="py-2.5 text-slate-300">GND</td>
+                  <td class="py-2.5 text-slate-400">Shared Common Ground</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Visual Wiring Diagram Card -->
+        <div class="rounded-xl bg-black border border-radar-border p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3">Schematic Wiring Overview</h3>
+          <svg viewBox="0 0 600 230" class="w-full h-auto font-mono text-[11px]">
+            <!-- +5V Rail -->
+            <line x1="30" y1="22" x2="570" y2="22" stroke="#ef4444" stroke-width="2"/>
+            <text x="35" y="15" fill="#ef4444" font-weight="bold">REGULATED +5V VCC BUS</text>
+
+            <!-- GND Rail -->
+            <line x1="30" y1="208" x2="570" y2="208" stroke="#94a3b8" stroke-width="2"/>
+            <text x="35" y="223" fill="#94a3b8" font-weight="bold">SHARED COMMON GROUND BUS (GND)</text>
+
+            <!-- Arduino Box -->
+            <rect x="45" y="48" width="145" height="134" rx="10" fill="#0c1810" stroke="#39ff14" stroke-width="1.5"/>
+            <text x="117" y="105" fill="#ffffff" text-anchor="middle" font-weight="bold" font-size="13">ARDUINO UNO</text>
+            <text x="117" y="123" fill="#39ff14" text-anchor="middle" font-size="10">ATmega328P (16MHz)</text>
+            <line x1="117" y1="22" x2="117" y2="48" stroke="#ef4444" stroke-width="1.5"/>
+            <line x1="117" y1="182" x2="117" y2="208" stroke="#94a3b8" stroke-width="1.5"/>
+
+            <!-- HC-SR04 Box -->
+            <rect x="260" y="48" width="135" height="105" rx="10" fill="#0c1810" stroke="#38bdf8" stroke-width="1.5"/>
+            <text x="327" y="96" fill="#ffffff" text-anchor="middle" font-weight="bold" font-size="13">HC-SR04</text>
+            <text x="327" y="114" fill="#38bdf8" text-anchor="middle" font-size="10">Ultrasonic Sensor</text>
+            <line x1="327" y1="22" x2="327" y2="48" stroke="#ef4444" stroke-width="1.5"/>
+            <line x1="327" y1="153" x2="327" y2="208" stroke="#94a3b8" stroke-width="1.5"/>
+
+            <!-- SG90 Box -->
+            <rect x="445" y="48" width="120" height="134" rx="10" fill="#0c1810" stroke="#ffb000" stroke-width="1.5"/>
+            <text x="505" y="105" fill="#ffffff" text-anchor="middle" font-weight="bold" font-size="13">SG90 SERVO</text>
+            <text x="505" y="123" fill="#ffb000" text-anchor="middle" font-size="10">15°–165° Sweep</text>
+            <line x1="505" y1="22" x2="505" y2="48" stroke="#ef4444" stroke-width="1.5"/>
+            <line x1="505" y1="182" x2="505" y2="208" stroke="#94a3b8" stroke-width="1.5"/>
+
+            <!-- Signal Wires -->
+            <line x1="190" y1="78" x2="260" y2="78" stroke="#f87171" stroke-width="2"/>
+            <text x="225" y="72" fill="#f87171" text-anchor="middle" font-size="10">D10 → Trig</text>
+
+            <line x1="190" y1="115" x2="260" y2="115" stroke="#60a5fa" stroke-width="2"/>
+            <text x="225" y="109" fill="#60a5fa" text-anchor="middle" font-size="10">D11 ← Echo</text>
+
+            <line x1="190" y1="166" x2="445" y2="166" stroke="#fbbf24" stroke-width="2"/>
+            <text x="318" y="160" fill="#fbbf24" text-anchor="middle" font-size="10">D12 → PWM Control Signal</text>
+          </svg>
+        </div>
+
+        <!-- Team Credits -->
+        <div class="rounded-xl bg-radar-panel border border-radar-border p-4 text-xs text-slate-400">
+          <div class="font-semibold text-slate-200 mb-1">Project Team — Design II Lab (EC 692, Even Sem 2026)</div>
+          <ul class="list-disc list-inside space-y-0.5 font-mono text-[11px]">
+            <li>Vikash Pandit (10300323182)</li>
+            <li>Vivek Kumar Nonia (10300323185)</li>
+            <li>Sumit Kumar Choudhary (10300323166)</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- TAB 2: Complete Arduino Firmware -->
+      <div id="ref-tab-arduino" class="hidden flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">Complete bidirectional sweep firmware</span>
+          <button onclick="copyCodeBlock('code-arduino')"
+            class="px-3 py-1.5 rounded-lg bg-[#39ff14]/15 hover:bg-[#39ff14]/25 border border-[#39ff14]/40 text-[#39ff14] text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span>Copy Sketch</span>
+          </button>
+        </div>
+        <pre id="code-arduino" class="rounded-xl bg-black border border-radar-border p-4 font-mono text-xs text-emerald-300 overflow-x-auto leading-relaxed"><code>#include &lt;Servo.h&gt;
+
+const int trigPin = 10;
+const int echoPin = 11;
+const int servoPin = 12;
+
+Servo myServo;
+
+int calculateDistance() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  
+  long duration = pulseIn(echoPin, HIGH, 25000);
+  if (duration == 0) return 999;
+  
+  int distance = duration * 0.03434 / 2;
+  return distance;
+}
+
+void setup() {
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  Serial.begin(9600);
+  myServo.attach(servoPin);
+}
+
+void loop() {
+  for (int i = 15; i &lt;= 165; i++) {
+    myServo.write(i);
+    delay(30);
+    int distance = calculateDistance();
+    Serial.print(i);
+    Serial.print(",");
+    Serial.print(distance);
+    Serial.print(".");
+  }
+  
+  for (int i = 165; i &gt;= 15; i--) {
+    myServo.write(i);
+    delay(30);
+    int distance = calculateDistance();
+    Serial.print(i);
+    Serial.print(",");
+    Serial.print(distance);
+    Serial.print(".");
+  }
+}</code></pre>
+      </div>
+
+      <!-- TAB 3: Complete Processing Java Sketch -->
+      <div id="ref-tab-processing" class="hidden flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">Complete Processing 4 visualization engine with High-DPI HUD mask</span>
+          <button onclick="copyCodeBlock('code-processing')"
+            class="px-3 py-1.5 rounded-lg bg-[#39ff14]/15 hover:bg-[#39ff14]/25 border border-[#39ff14]/40 text-[#39ff14] text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span>Copy Processing Code</span>
+          </button>
+        </div>
+        <pre id="code-processing" class="rounded-xl bg-black border border-radar-border p-4 font-mono text-xs text-emerald-300 overflow-x-auto leading-relaxed"><code>import processing.serial.*;
+
+Serial myPort;
+String angle = "";
+String distance = "";
+String data = "";
+String noObject;
+float pixsDistance;
+int iAngle, iDistance;
+int index1 = 0;
+
+void setup() {
+  size(1200, 700);
+  smooth();
+  myPort = new Serial(this, Serial.list()[0], 9600);
+  myPort.bufferUntil('.');
+}
+
+void draw() {
+  noStroke();
+  fill(0, 4);
+  rect(0, 0, width, height - height * 0.065);
+
+  fill(98, 245, 31);
+  drawRadar();
+  drawLine();
+  drawObject();
+  drawText();
+}
+
+void serialEvent(Serial myPort) {
+  data = myPort.readStringUntil('.');
+  if (data != null) {
+    data = trim(data);
+    data = data.substring(0, data.length() - 1);
+    index1 = data.indexOf(",");
+    if (index1 &gt; 0) {
+      angle = data.substring(0, index1);
+      distance = data.substring(index1 + 1, data.length());
+      iAngle = int(angle);
+      iDistance = int(distance);
+    }
+  }
+}
+
+void drawRadar() {
+  pushMatrix();
+  translate(width / 2, height - height * 0.074);
+  noFill();
+  strokeWeight(2);
+  stroke(98, 245, 31);
+  arc(0, 0, (width - width * 0.0625), (width - width * 0.0625), PI, TWO_PI);
+  arc(0, 0, (width - width * 0.27), (width - width * 0.27), PI, TWO_PI);
+  arc(0, 0, (width - width * 0.479), (width - width * 0.479), PI, TWO_PI);
+  arc(0, 0, (width - width * 0.687), (width - width * 0.687), PI, TWO_PI);
+  line(-width / 2, 0, width / 2, 0);
+  for (int a = 30; a &lt;= 150; a += 30) {
+    line(0, 0, (-width / 2) * cos(radians(a)), (-width / 2) * sin(radians(a)));
+  }
+  popMatrix();
+}
+
+void drawObject() {
+  pushMatrix();
+  translate(width / 2, height - height * 0.074);
+  strokeWeight(9);
+  stroke(255, 10, 10);
+  pixsDistance = iDistance * ((height - height * 0.1666) * 0.025);
+  if (iDistance &lt; 40) {
+    line(pixsDistance * cos(radians(iAngle)), -pixsDistance * sin(radians(iAngle)),
+         (width - width * 0.505) * cos(radians(iAngle)), -(width - width * 0.505) * sin(radians(iAngle)));
+  }
+  popMatrix();
+}
+
+void drawLine() {
+  pushMatrix();
+  strokeWeight(9);
+  stroke(30, 250, 60);
+  translate(width / 2, height - height * 0.074);
+  line(0, 0, (height - height * 0.12) * cos(radians(iAngle)), -(height - height * 0.12) * sin(radians(iAngle)));
+  popMatrix();
+}
+
+void drawText() {
+  pushMatrix();
+  noObject = (iDistance &gt; 40) ? "Out of Range" : "In Range";
+  fill(0, 0, 0);
+  noStroke();
+  rect(0, height - height * 0.0648, width, height);
+
+  fill(98, 245, 31);
+  textSize(25);
+  text("10cm", width - width * 0.3854, height - height * 0.0833);
+  text("20cm", width - width * 0.281, height - height * 0.0833);
+  text("30cm", width - width * 0.177, height - height * 0.0833);
+  text("40cm", width - width * 0.0729, height - height * 0.0833);
+  textSize(32);
+  text("Status: " + noObject, width - width * 0.875, height - height * 0.0277);
+  text("Angle: " + iAngle + "°", width - width * 0.48, height - height * 0.0277);
+  text("Distance: " + (iDistance &lt; 40 ? iDistance + " cm" : "--"), width - width * 0.26, height - height * 0.0277);
+  popMatrix();
+}</code></pre>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Application Logic & Real-Time Canvas Engine -->
+  <script>
+    const canvas = document.getElementById('radarCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasWrapper = document.getElementById('canvas-wrapper');
+
+    const MIN_ANGLE = 15;
+    const MAX_ANGLE = 165;
+    const MAX_RANGE_CM = 40.0;
+
+    const state = {
+      mode: 'sim',
+      paused: false,
+      currentAngle: 90,
+      sweepDirection: 1,
+      speedMultiplier: 1.0,
+      noiseCm: 0.2,
+      trailFadeAlpha: 0.05,
+      measuredDistanceCm: null,
+      audioEnabled: false,
+      lastPingAngle: -999,
+      obstacles: [
+        { id: 1, label: 'Target A', x: -16.5, y: 21.0, radiusCm: 2.2, moving: false, vx: 0, vy: 0 },
+        { id: 2, label: 'Patrol B', x: 14.0, y: 26.0, radiusCm: 2.0, moving: true, vx: -0.09, vy: -0.03 }
+      ],
+      nextObstacleId: 3,
+      draggingObstacleId: null,
+      serialPort: null,
+      serialReader: null,
+      serialKeepReading: false,
+      serialConnected: false,
+      packetCounter: 0
+    };
+
+    let geo = {
+      width: 1000,
+      height: 580,
+      originX: 500,
+      originY: 530,
+      maxRadiusPx: 460,
+      hudHeightPx: 44
+    };
+
+    let audioCtx = null;
+    function playSonarBlip(isDetection = false) {
+      if (!state.audioEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = isDetection ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(isDetection ? 1180 : 620, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(isDetection ? 760 : 480, audioCtx.currentTime + 0.07);
+
+        gain.gain.setValueAtTime(isDetection ? 0.08 : 0.025, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.08);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.085);
+      } catch (e) {}
+    }
+
+    function toggleAudioPing() {
+      state.audioEnabled = !state.audioEnabled;
+      document.getElementById('icon-audio-off').classList.toggle('hidden', state.audioEnabled);
+      document.getElementById('icon-audio-on').classList.toggle('hidden', !state.audioEnabled);
+      showToast(state.audioEnabled ? 'Acoustic sonar audio enabled' : 'Acoustic sonar audio muted', 'info');
+    }
+
+    function resizeCanvas() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const targetWidth = Math.max(320, Math.floor(rect.width));
+      const targetHeight = Math.max(290, Math.min(620, Math.floor(targetWidth * 0.58)));
+
+      canvas.width = targetWidth * dpr;
+      canvas.height = targetHeight * dpr;
+      canvas.style.height = `${targetHeight}px`;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      geo.width = targetWidth;
+      geo.height = targetHeight;
+      geo.hudHeightPx = Math.max(38, Math.round(targetHeight * 0.072));
+      geo.originX = targetWidth / 2;
+      geo.originY = targetHeight - geo.hudHeightPx - 10;
+      geo.maxRadiusPx = Math.min(targetWidth * 0.455, geo.originY - 22);
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, geo.width, geo.height);
+    }
+
+    function polarToCanvas(angleDeg, distCm) {
+      const rad = (angleDeg * Math.PI) / 180;
+      const rPx = (distCm / MAX_RANGE_CM) * geo.maxRadiusPx;
+      return {
+        x: geo.originX + rPx * Math.cos(rad),
+        y: geo.originY - rPx * Math.sin(rad)
+      };
+    }
+
+    function canvasToCm(px, py) {
+      const dxPx = px - geo.originX;
+      const dyPx = geo.originY - py;
+      const scale = MAX_RANGE_CM / geo.maxRadiusPx;
+      return {
+        x: dxPx * scale,
+        y: dyPx * scale
+      };
+    }
+
+    function computeSimulatedDistance(angleDeg) {
+      let closestHitCm = Infinity;
+      const beamSpread = [-1.5, 0, 1.5];
+
+      for (const offsetDeg of beamSpread) {
+        const subRad = ((angleDeg + offsetDeg) * Math.PI) / 180;
+        const rx = Math.cos(subRad);
+        const ry = Math.sin(subRad);
+
+        for (const obs of state.obstacles) {
+          const proj = obs.x * rx + obs.y * ry;
+          if (proj <= 0) continue;
+          const perpSq = (obs.x * obs.x + obs.y * obs.y) - proj * proj;
+          const rSq = obs.radiusCm * obs.radiusCm;
+          if (perpSq <= rSq) {
+            const hitDist = proj - Math.sqrt(rSq - perpSq);
+            if (hitDist > 1.5 && hitDist < closestHitCm) {
+              closestHitCm = hitDist;
+            }
+          }
+        }
+      }
+
+      if (closestHitCm <= MAX_RANGE_CM) {
+        const jitter = (Math.random() - 0.35) * state.noiseCm;
+        const calibrated = Math.max(2.0, Math.min(MAX_RANGE_CM, closestHitCm + jitter));
+        return Number(calibrated.toFixed(1));
+      }
+      return null;
+    }
+
+    function updateSimulationStep(dt) {
+      if (state.mode === 'sim' && !state.paused) {
+        for (const obs of state.obstacles) {
+          if (!obs.moving) continue;
+          obs.x += obs.vx * state.speedMultiplier;
+          obs.y += obs.vy * state.speedMultiplier;
+
+          const dist = Math.hypot(obs.x, obs.y);
+          const ang = (Math.atan2(obs.y, obs.x) * 180) / Math.PI;
+          if (dist < 7 || dist > 37) {
+            obs.vx = -obs.vx;
+            obs.vy = -obs.vy;
+          }
+          if (ang < 22 || ang > 158) {
+            obs.vx = -obs.vx;
+          }
+        }
+
+        const degPerSec = 33.33 * state.speedMultiplier;
+        state.currentAngle += state.sweepDirection * degPerSec * dt;
+
+        if (state.currentAngle >= MAX_ANGLE) {
+          state.currentAngle = MAX_ANGLE;
+          state.sweepDirection = -1;
+        } else if (state.currentAngle <= MIN_ANGLE) {
+          state.currentAngle = MIN_ANGLE;
+          state.sweepDirection = 1;
+        }
+
+        document.getElementById('slider-angle').value = Math.round(state.currentAngle);
+        document.getElementById('val-angle').textContent = `${Math.round(state.currentAngle)}°`;
+      }
+
+      if (state.mode === 'sim') {
+        state.measuredDistanceCm = computeSimulatedDistance(state.currentAngle);
+      }
+
+      const roundedAng = Math.round(state.currentAngle);
+      if (Math.abs(roundedAng - state.lastPingAngle) >= 15) {
+        state.lastPingAngle = roundedAng;
+        playSonarBlip(state.measuredDistanceCm !== null);
+      }
+    }
+
+    function renderRadarFrame() {
+      const { width, height, originX, originY, maxRadiusPx, hudHeightPx } = geo;
+
+      ctx.fillStyle = `rgba(0, 0, 0, ${state.trailFadeAlpha})`;
+      ctx.fillRect(0, 0, width, height - hudHeightPx);
+
+      const angleInt = Math.round(state.currentAngle);
+      const distCm = state.measuredDistanceCm;
+      const inRange = distCm !== null && distCm <= MAX_RANGE_CM;
+
+      const beamEnd = polarToCanvas(state.currentAngle, MAX_RANGE_CM);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(4, maxRadiusPx * 0.015);
+
+      if (inRange) {
+        const hitPt = polarToCanvas(state.currentAngle, distCm);
+
+        ctx.strokeStyle = 'rgba(45, 250, 60, 0.92)';
+        ctx.beginPath();
+        ctx.moveTo(originX, originY);
+        ctx.lineTo(hitPt.x, hitPt.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 22, 22, 0.92)';
+        ctx.beginPath();
+        ctx.moveTo(hitPt.x, hitPt.y);
+        ctx.lineTo(beamEnd.x, beamEnd.y);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(45, 250, 60, 0.92)';
+        ctx.beginPath();
+        ctx.moveTo(originX, originY);
+        ctx.lineTo(beamEnd.x, beamEnd.y);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#62f51f';
+      ctx.lineWidth = 1.6;
+      const ringsCm = [10, 20, 30, 40];
+      for (const rCm of ringsCm) {
+        const rPx = (rCm / MAX_RANGE_CM) * maxRadiusPx;
+        ctx.beginPath();
+        ctx.arc(originX, originY, rPx, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(originX - maxRadiusPx * 1.04, originY);
+      ctx.lineTo(originX + maxRadiusPx * 1.04, originY);
+      ctx.stroke();
+
+      const radialAngles = [30, 60, 90, 120, 150];
+      for (const deg of radialAngles) {
+        const outerPt = polarToCanvas(deg, MAX_RANGE_CM * 1.02);
+        ctx.beginPath();
+        ctx.moveTo(originX, originY);
+        ctx.lineTo(outerPt.x, outerPt.y);
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(98, 245, 31, 0.45)';
+      ctx.lineWidth = 1.1;
+      for (const limitDeg of [MIN_ANGLE, MAX_ANGLE]) {
+        const limitPt = polarToCanvas(limitDeg, MAX_RANGE_CM);
+        ctx.beginPath();
+        ctx.moveTo(originX, originY);
+        ctx.lineTo(limitPt.x, limitPt.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const labelFontSize = Math.max(10, Math.round(width * 0.013));
+      ctx.font = `600 ${labelFontSize}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#62f51f';
+      ctx.textAlign = 'center';
+
+      for (const rCm of ringsCm) {
+        const rPx = (rCm / MAX_RANGE_CM) * maxRadiusPx;
+        ctx.fillText(`${rCm}cm`, originX + rPx, originY - 6);
+      }
+
+      for (const deg of radialAngles) {
+        const labelPt = polarToCanvas(deg, MAX_RANGE_CM * 1.065);
+        ctx.fillText(`${deg}°`, labelPt.x, labelPt.y + 4);
+      }
+
+      if (state.mode === 'sim') {
+        for (const obs of state.obstacles) {
+          const obsPx = originX + (obs.x / MAX_RANGE_CM) * maxRadiusPx;
+          const obsPy = originY - (obs.y / MAX_RANGE_CM) * maxRadiusPx;
+          const obsRadPx = Math.max(7, (obs.radiusCm / MAX_RANGE_CM) * maxRadiusPx);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(obsPx, obsPy, obsRadPx, 0, Math.PI * 2);
+          ctx.fillStyle = obs.moving ? 'rgba(255, 176, 0, 0.22)' : 'rgba(255, 42, 42, 0.22)';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = obs.moving ? '#ffb000' : '#ff4d4d';
+          ctx.stroke();
+
+          ctx.font = `500 10px "JetBrains Mono", monospace`;
+          ctx.fillStyle = obs.moving ? '#ffd166' : '#ff8585';
+          ctx.fillText(obs.label, obsPx, obsPy - obsRadPx - 5);
+          ctx.restore();
+        }
+      }
+
+      const hudTopY = height - hudHeightPx;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, hudTopY, width, hudHeightPx);
+
+      ctx.strokeStyle = '#1b3624';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, hudTopY);
+      ctx.lineTo(width, hudTopY);
+      ctx.stroke();
+
+      const hudFontSize = Math.max(12, Math.min(20, Math.round(width * 0.019)));
+      ctx.font = `700 ${hudFontSize}px "JetBrains Mono", monospace`;
+      const textY = hudTopY + hudHeightPx * 0.66;
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = inRange ? '#ff3b3b' : '#62f51f';
+      ctx.fillText(`Status: ${inRange ? 'In Range' : 'Out of Range'}`, width * 0.04, textY);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#62f51f';
+      ctx.fillText(`Angle: ${angleInt}°`, width * 0.50, textY);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = inRange ? '#ff3b3b' : '#62f51f';
+      ctx.fillText(`Distance: ${inRange ? distCm.toFixed(1) + ' cm' : '--'}`, width * 0.96, textY);
+    }
+
+    let lastTimestamp = performance.now();
+    function animateLoop(now) {
+      const dt = Math.min(0.1, (now - lastTimestamp) / 1000);
+      lastTimestamp = now;
+
+      updateSimulationStep(dt);
+      renderRadarFrame();
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    function getPointerPos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    function handlePointerDown(evt) {
+      if (state.mode !== 'sim') return;
+      const pos = getPointerPos(evt);
+      const cm = canvasToCm(pos.x, pos.y);
+
+      if (cm.y < 1.0) return;
+
+      for (const obs of state.obstacles) {
+        const d = Math.hypot(cm.x - obs.x, cm.y - obs.y);
+        if (d <= obs.radiusCm + 2.5) {
+          state.draggingObstacleId = obs.id;
+          return;
+        }
+      }
+
+      const radialDist = Math.hypot(cm.x, cm.y);
+      if (radialDist <= 42) {
+        if (state.obstacles.length >= 6) {
+          state.obstacles.shift();
+        }
+        const newObs = {
+          id: state.nextObstacleId++,
+          label: `Obj #${state.nextObstacleId - 1}`,
+          x: Number(cm.x.toFixed(1)),
+          y: Number(Math.max(2.5, cm.y).toFixed(1)),
+          radiusCm: 2.0,
+          moving: false,
+          vx: 0,
+          vy: 0
+        };
+        state.obstacles.push(newObs);
+        state.draggingObstacleId = newObs.id;
+        renderTargetsList();
+      }
+    }
+
+    function handlePointerMove(evt) {
+      if (state.mode !== 'sim' || state.draggingObstacleId === null) return;
+      if (evt.cancelable) evt.preventDefault();
+
+      const pos = getPointerPos(evt);
+      const cm = canvasToCm(pos.x, pos.y);
+      const obs = state.obstacles.find(o => o.id === state.draggingObstacleId);
+      if (obs) {
+        const r = Math.hypot(cm.x, Math.max(2.0, cm.y));
+        if (r > 40) {
+          const scale = 40 / r;
+          obs.x = Number((cm.x * scale).toFixed(1));
+          obs.y = Number((Math.max(2.0, cm.y) * scale).toFixed(1));
+        } else {
+          obs.x = Number(cm.x.toFixed(1));
+          obs.y = Number(Math.max(2.0, cm.y).toFixed(1));
+        }
+        renderTargetsList();
+      }
+    }
+
+    function handlePointerUp() {
+      state.draggingObstacleId = null;
+    }
+
+    canvas.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+    window.addEventListener('touchmove', handlePointerMove, { passive: false });
+    window.addEventListener('touchend', handlePointerUp);
+
+    function updateSimParams() {
+      state.speedMultiplier = parseFloat(document.getElementById('slider-speed').value);
+      state.noiseCm = parseFloat(document.getElementById('slider-noise').value);
+      state.trailFadeAlpha = parseFloat(document.getElementById('slider-trail').value);
+
+      const delayMs = Math.round(30 / state.speedMultiplier);
+      document.getElementById('val-speed').textContent = `${delayMs} ms/deg (${state.speedMultiplier.toFixed(2)}x)`;
+      document.getElementById('val-noise').textContent = `±${state.noiseCm.toFixed(1)} cm`;
+      document.getElementById('val-trail').textContent = state.trailFadeAlpha <= 0.05 ? 'Long (fill 0,4)' : 'Crisp Fast';
+    }
+
+    function manualSetAngle(val) {
+      state.currentAngle = parseInt(val, 10);
+      document.getElementById('val-angle').textContent = `${state.currentAngle}°`;
+    }
+
+    function togglePause() {
+      state.paused = !state.paused;
+      document.getElementById('pause-icon').textContent = state.paused ? '▶' : '❚❚';
+      document.getElementById('pause-label').textContent = state.paused ? 'RESUME' : 'PAUSE';
+    }
+
+    function spawnPreset(type) {
+      if (type === 'static') {
+        const angle = 35 + Math.random() * 110;
+        const dist = 10 + Math.random() * 25;
+        const rad = (angle * Math.PI) / 180;
+        state.obstacles.push({
+          id: state.nextObstacleId++,
+          label: `Static #${state.nextObstacleId - 1}`,
+          x: Number((dist * Math.cos(rad)).toFixed(1)),
+          y: Number((dist * Math.sin(rad)).toFixed(1)),
+          radiusCm: 2.1,
+          moving: false,
+          vx: 0,
+          vy: 0
+        });
+      } else if (type === 'moving') {
+        state.obstacles.push({
+          id: state.nextObstacleId++,
+          label: `Patrol #${state.nextObstacleId - 1}`,
+          x: -18,
+          y: 22,
+          radiusCm: 2.0,
+          moving: true,
+          vx: 0.11,
+          vy: -0.02
+        });
+      } else if (type === 'calibration') {
+        state.obstacles = [
+          { id: 101, label: 'Cal 5cm', x: -3.5, y: 3.6, radiusCm: 1.4, moving: false, vx: 0, vy: 0 },
+          { id: 102, label: 'Cal 10cm', x: -5.0, y: 8.7, radiusCm: 1.6, moving: false, vx: 0, vy: 0 },
+          { id: 103, label: 'Cal 20cm', x: 10.0, y: 17.3, radiusCm: 1.8, moving: false, vx: 0, vy: 0 },
+          { id: 104, label: 'Cal 38cm', x: 24.4, y: 29.1, radiusCm: 2.0, moving: false, vx: 0, vy: 0 }
+        ];
+        showToast('Loaded Table 2 calibration targets', 'success');
+      }
+      renderTargetsList();
+    }
+
+    function removeTarget(id) {
+      state.obstacles = state.obstacles.filter(o => o.id !== id);
+      renderTargetsList();
+    }
+
+    function clearAllTargets() {
+      state.obstacles = [];
+      renderTargetsList();
+    }
+
+    function renderTargetsList() {
+      const container = document.getElementById('active-targets-list');
+      const badge = document.getElementById('target-count-badge');
+      badge.textContent = `${state.obstacles.length} Active`;
+
+      if (state.obstacles.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-500 italic">No virtual targets placed. Click anywhere inside the green radar arc to add an obstacle.</span>`;
+        return;
+      }
+
+      container.innerHTML = state.obstacles.map(obs => {
+        const dist = Math.hypot(obs.x, obs.y).toFixed(1);
+        const ang = Math.round((Math.atan2(obs.y, obs.x) * 180) / Math.PI);
+        return `
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-black/70 border border-radar-border text-xs font-mono">
+            <span class="w-2 h-2 rounded-full ${obs.moving ? 'bg-amber-400' : 'bg-red-500'}"></span>
+            <span class="text-slate-200 font-semibold">${obs.label}</span>
+            <span class="text-slate-400">${ang}° • ${dist}cm</span>
+            <button onclick="removeTarget(${obs.id})" class="text-slate-500 hover:text-red-400 ml-1" title="Remove target">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setMode(newMode) {
+      state.mode = newMode;
+      const btnSim = document.getElementById('btn-mode-sim');
+      const btnSerial = document.getElementById('btn-mode-serial');
+      const panelSim = document.getElementById('panel-sim-controls');
+      const panelSerial = document.getElementById('panel-serial-controls');
+      const targetsBar = document.getElementById('sim-targets-bar');
+      const canvasHint = document.getElementById('sim-canvas-hint');
+      const badge = document.getElementById('connection-badge');
+
+      if (newMode === 'sim') {
+        btnSim.className = 'px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 bg-[#39ff14]/20 text-[#39ff14] border border-[#39ff14]/40 font-semibold';
+        btnSerial.className = 'px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200';
+        panelSim.classList.remove('hidden');
+        targetsBar.classList.remove('hidden');
+        canvasHint.classList.remove('hidden');
+        panelSerial.classList.add('hidden');
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-pulse"></span> SIMULATOR ENGINE ACTIVE`;
+      } else {
+        btnSerial.className = 'px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 bg-[#39ff14]/20 text-[#39ff14] border border-[#39ff14]/40 font-semibold';
+        btnSim.className = 'px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200';
+        panelSim.classList.add('hidden');
+        targetsBar.classList.add('hidden');
+        canvasHint.classList.add('hidden');
+        panelSerial.classList.remove('hidden');
+
+        if (!('serial' in navigator)) {
+          document.getElementById('serial-unsupported-msg').classList.remove('hidden');
+        }
+
+        badge.innerHTML = state.serialConnected
+          ? `<span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-ping"></span> ARDUINO USB CONNECTED (9600)`
+          : `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> AWAITING ARDUINO USB`;
+      }
+    }
+
+    async function connectSerialPort() {
+      if (!('serial' in navigator)) {
+        showToast('Web Serial API is not supported in this browser. Use Chrome or Edge.', 'error');
+        return;
+      }
+
+      try {
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+
+        state.serialPort = port;
+        state.serialConnected = true;
+        state.serialKeepReading = true;
+        state.measuredDistanceCm = null;
+
+        document.getElementById('btn-connect-serial').classList.add('hidden');
+        document.getElementById('btn-disconnect-serial').classList.remove('hidden');
+        document.getElementById('connection-badge').innerHTML =
+          `<span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-ping"></span> ARDUINO USB CONNECTED (9600)`;
+
+        appendSerialLog('Connected to Arduino Uno at 9600 baud.');
+        showToast('Connected to Arduino Uno via USB Serial!', 'success');
+
+        readSerialLoop();
+      } catch (err) {
+        if (err.name !== 'NotFoundError') {
+          showToast(`Serial Error: ${err.message}`, 'error');
+        }
+      }
+    }
+
+    async function readSerialLoop() {
+      const textDecoder = new TextDecoderStream();
+      const readableStreamClosed = state.serialPort.readable.pipeTo(textDecoder.writable);
+      const reader = textDecoder.readable.getReader();
+      state.serialReader = reader;
+
+      let buffer = '';
+
+      try {
+        while (state.serialKeepReading) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) {
+            buffer += value;
+            let dotIndex;
+            while ((dotIndex = buffer.indexOf('.')) !== -1) {
+              const packet = buffer.slice(0, dotIndex).trim();
+              buffer = buffer.slice(dotIndex + 1);
+              parseArduinoPacket(packet);
+            }
+          }
+        }
+      } catch (err) {
+        appendSerialLog(`Stream interrupted: ${err.message}`);
+      } finally {
+        reader.releaseLock();
+      }
+    }
+
+    function parseArduinoPacket(packet) {
+      const parts = packet.split(',');
+      if (parts.length !== 2) return;
+
+      const angle = parseInt(parts[0], 10);
+      const distance = parseFloat(parts[1]);
+
+      if (!isNaN(angle) && angle >= 0 && angle <= 180) {
+        state.currentAngle = angle;
+      }
+      if (!isNaN(distance)) {
+        state.measuredDistanceCm = (distance > 0 && distance <= MAX_RANGE_CM) ? distance : null;
+      }
+
+      state.packetCounter++;
+      if (state.packetCounter % 5 === 0) {
+        appendSerialLog(`RX -> Angle: ${angle}° | Dist: ${distance} cm`);
+      }
+    }
+
+    async function disconnectSerialPort() {
+      state.serialKeepReading = false;
+      try {
+        if (state.serialReader) {
+          await state.serialReader.cancel();
+        }
+        if (state.serialPort) {
+          await state.serialPort.close();
+        }
+      } catch (e) {}
+      state.serialPort = null;
+      state.serialConnected = false;
+
+      document.getElementById('btn-connect-serial').classList.remove('hidden');
+      document.getElementById('btn-disconnect-serial').classList.add('hidden');
+      document.getElementById('connection-badge').innerHTML =
+        `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> AWAITING ARDUINO USB`;
+
+      appendSerialLog('Serial port disconnected.');
+      showToast('Disconnected from Arduino USB', 'info');
+    }
+
+    function appendSerialLog(msg) {
+      const box = document.getElementById('serial-log-box');
+      const line = document.createElement('div');
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.prepend(line);
+      while (box.children.length > 35) {
+        box.removeChild(box.lastChild);
+      }
+    }
+
+    setInterval(() => {
+      document.getElementById('serial-packet-rate').textContent = `${state.packetCounter} pkt/s`;
+      state.packetCounter = 0;
+    }, 1000);
+
+    function toggleReferenceDrawer(open) {
+      const drawer = document.getElementById('reference-drawer');
+      const backdrop = document.getElementById('reference-drawer-backdrop');
+      if (open) {
+        backdrop.classList.remove('hidden');
+        drawer.classList.remove('translate-x-full');
+      } else {
+        drawer.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function switchRefTab(tabName) {
+      const tabs = ['pinout', 'arduino', 'processing'];
+      tabs.forEach(t => {
+        const panel = document.getElementById(`ref-tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          panel.classList.add('flex');
+          btn.className = 'px-3.5 py-2 text-xs font-semibold border-b-2 border-[#39ff14] text-[#39ff14] transition-colors';
+        } else {
+          panel.classList.add('hidden');
+          panel.classList.remove('flex');
+          btn.className = 'px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors';
+        }
+      });
+    }
+
+    function copyCodeBlock(elementId) {
+      const codeEl = document.getElementById(elementId);
+      const text = codeEl.innerText;
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Source code copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Failed to copy code.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/95 border-[#39ff14]/50 text-[#39ff14]',
+        error: 'bg-red-950/95 border-red-500/50 text-red-200',
+        info: 'bg-slate-900/95 border-emerald-500/30 text-slate-200'
+      };
+      toast.className = `pointer-events-auto rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      resizeCanvas();
+      renderTargetsList();
+      updateSimParams();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>
